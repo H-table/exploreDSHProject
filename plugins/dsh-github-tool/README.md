@@ -1,0 +1,28 @@
+# @local/dsh-github-tool — GitHub 接入插件
+
+DeepSeek Harness 持久化插件：直连 GitHub（**github_api** / **github_push_files** 工具）。
+
+## 功能
+- `github_api`：通用 GitHub REST 调用（GET/POST/PUT/PATCH/DELETE），token 认证
+- `github_push_files`：多文件单次提交（git data API：blob → tree → commit → ref 全流程），
+  支持 `localPath` 本地文件直传（二进制安全，如 PNG）
+- 设置页「GitHub」：API 地址 / 用户名 / 默认仓库 / 默认分支 / 代理 / 默认提交信息
+- Token 走 DSH 凭据系统（`ctx.credentials`）加密存储，不落配置文件
+- 可选 HTTP 代理（CONNECT 隧道）应对受限网络
+
+## 文件
+- `lib/index.js` — 宿主：设置命名空间 + Web 路由 + 凭据对接 + 工具注册
+- `lib/client.js` — 客户端：设置面板（含 Token 输入）
+- `cordis.patch.yml` — bundle patch（注入宿主组合）
+
+## 安装（本机 profile）
+```json
+// ~/.dsh/profiles/web/package.json
+"dependencies": { "@local/dsh-github-tool": "link:<本目录>" },
+"dsh": { "profile": { "bundles": ["@local/dsh-github-tool"] } }
+```
+并建立 `node_modules/@local/dsh-github-tool` → 本目录 的符号链接。
+
+## Token
+GitHub → Settings → Developer settings → Personal access tokens（勾选 `repo` 权限），
+在设置页「GitHub」分区填入；凭据引用默认 `GITHUB_TOKEN`。
