@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeepSeek Harness · 深海锚索 — 角色档案 & 抠图展示</title>
+<style>
+  :root {
+    --ink: #0b1220;
+    --ink-2: #101b30;
+    --panel: rgba(22, 38, 66, 0.55);
+    --line: rgba(120, 170, 255, 0.16);
+    --blue: #3b82f6;
+    --blue-soft: #7cb3ff;
+    --cyan: #67e8f9;
+    --yellow: #facc15;
+    --text: #e6edf7;
+    --text-dim: #93a5c4;
+    --radius: 16px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1200px 700px at 85% -10%, rgba(59, 130, 246, 0.22), transparent 60%),
+      radial-gradient(900px 600px at -10% 30%, rgba(103, 232, 249, 0.12), transparent 55%),
+      linear-gradient(180deg, #070d18 0%, var(--ink) 40%, #0a1220 100%);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+  header.site {
+    padding: 46px 0 10px; text-align: center;
+  }
+  .kicker {
+    font-size: 12px; letter-spacing: 0.35em; text-transform: uppercase;
+    color: var(--cyan); opacity: 0.85;
+  }
+  h1 { font-size: clamp(30px, 5vw, 46px); margin: 10px 0 4px; letter-spacing: 0.06em;
+    background: linear-gradient(120deg, #ffffff, var(--blue-soft) 55%, var(--cyan));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .subtitle { color: var(--text-dim); font-size: 15px; }
+  .tagline { margin-top: 14px; font-size: 14px; color: var(--blue-soft); font-style: italic; }
+
+  /* ---- cutout stage ---- */
+  .stage-card {
+    margin: 34px auto 0; max-width: 780px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    backdrop-filter: blur(8px); overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+  .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text-dim); }
+  .stage-head b { color: var(--text); }
+  .stage { position: relative; height: 520px; display: flex; align-items: center; justify-content: center;
+    background-size: 20px 20px; transition: background 0.3s ease; }
+  .stage .art { max-height: 500px; max-width: 92%; object-fit: contain; filter: drop-shadow(0 18px 34px rgba(0,0,0,0.5)); }
+  .stage.checker { background-color: #10141d;
+    background-image: linear-gradient(45deg, #1b2333 25%, transparent 25%, transparent 75%, #1b2333 75%),
+                      linear-gradient(45deg, #1b2333 25%, transparent 25%, transparent 75%, #1b2333 75%);
+    background-size: 20px 20px; background-position: 0 0, 10px 10px; }
+  .stage.ocean { background: linear-gradient(180deg, #0b2a55 0%, #083a6b 45%, #051e3c 100%); }
+  .stage.sky { background: linear-gradient(180deg, #ff9a9e, #fecfef 55%, #a1c4fd); }
+  .stage.sand { background: linear-gradient(180deg, #f5d79b, #eecf8f 60%, #7db3e0); }
+  .bg-options { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .bg-options button {
+    border: 1px solid var(--line); background: rgba(16, 27, 48, 0.8); color: var(--text-dim);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .bg-options button:hover { color: var(--text); border-color: var(--blue); }
+  .bg-options button.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .swatch { width: 20px; height: 20px; border-radius: 50%; display: inline-block; margin-right: 6px;
+    vertical-align: -5px; border: 1px solid rgba(255,255,255,0.35); }
+
+  /* ---- sections ---- */
+  section.block { margin-top: 44px; }
+  h2 { font-size: 20px; letter-spacing: 0.12em; display: flex; align-items: center; gap: 12px; }
+  h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  h2 .en { font-size: 11px; color: var(--text-dim); letter-spacing: 0.3em; text-transform: uppercase; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 18px; }
+  .cell { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .cell .k { font-size: 12px; color: var(--text-dim); margin-bottom: 3px; letter-spacing: 0.05em; }
+  .cell .v { font-size: 14px; color: var(--text); }
+
+  .intro { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px; font-size: 14.5px; color: #d7e2f5; }
+
+  .ability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 18px; }
+  .ability { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+    transition: transform 0.15s ease, border-color 0.15s ease; }
+  .ability:hover { transform: translateY(-2px); border-color: rgba(103, 232, 249, 0.5); }
+  .ability .name { color: var(--cyan); font-size: 15px; font-weight: 600; margin-bottom: 5px; }
+  .ability .desc { font-size: 13.5px; color: #c3d2ea; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+  @media (max-width: 760px) { .two-col { grid-template-columns: 1fr; } }
+
+  .note-list li { list-style: none; margin: 8px 0; font-size: 14px; color: #cdd9ee; padding-left: 20px; position: relative; }
+  .note-list li::before { content: "◆"; position: absolute; left: 0; color: var(--cyan); font-size: 10px; top: 5px; }
+
+  .quote {
+    margin-top: 40px; text-align: center; padding: 34px 20px;
+    background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(103,232,249,0.06));
+    border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .quote p { font-size: clamp(17px, 2.6vw, 22px); color: #eaf3ff; letter-spacing: 0.05em; }
+  .quote span { display: block; margin-top: 10px; color: var(--text-dim); font-size: 13px; }
+
+  .doc-card { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; text-align: center; }
+  .doc-card img { max-width: 100%; max-height: 70vh; border-radius: 10px; border: 1px solid var(--line); }
+
+  /* before/after */
+  .compare { position: relative; width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 1500/2767; overflow: hidden;
+    border-radius: 12px; border: 1px solid var(--line); user-select: none; }
+  .compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .compare .after { clip-path: inset(0 0 0 var(--p, 50%)); }
+  .compare .divider { position: absolute; top: 0; bottom: 0; left: var(--p, 50%); width: 2px; background: #fff;
+    box-shadow: 0 0 12px rgba(0,0,0,0.6); transform: translateX(-1px); }
+  .compare input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; }
+  .compare .lbl { position: absolute; top: 10px; font-size: 11px; padding: 3px 9px; border-radius: 999px;
+    background: rgba(8, 15, 30, 0.75); color: #cfe0f7; border: 1px solid var(--line); }
+  .compare .lbl.before { left: 10px; } .compare .lbl.after { right: 10px; }
+
+  footer { margin-top: 54px; padding: 26px 0 40px; text-align: center; color: var(--text-dim); font-size: 12.5px;
+    border-top: 1px solid var(--line); }
+  footer code { color: var(--blue-soft); }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <div class="kicker">DeepSea Syne — Harness the Unknown</div>
+    <h1>DeepSeek Harness</h1>
+    <div class="subtitle">深海锚索 · 深渊龙族（混血）· 中立探索者</div>
+    <div class="tagline">“我不窥探秘密，我只是搭建桥梁，让彼此得以理解。”</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 抠图展示 -->
+  <section class="stage-card">
+    <div class="stage-head"><span>抠图结果 · <b>BiRefNet-general (fp16)</b> · 透明背景 PNG</span><span>1500 × 2767</span></div>
+    <div class="stage checker" id="stage">
+      <img class="art" src="assets/cutout.png" alt="DeepSeek Harness 抠图结果">
+    </div>
+    <div class="bg-options" id="bgOptions">
+      <button data-bg="checker" class="active"><span class="swatch" style="background:conic-gradient(#1b2333 25%, #0f1522 0 50%, #1b2333 0 75%, #0f1522 0)"></span>透明棋盘</button>
+      <button data-bg="ocean"><span class="swatch" style="background:linear-gradient(180deg,#0b2a55,#051e3c)"></span>深海</button>
+      <button data-bg="sky"><span class="swatch" style="background:linear-gradient(135deg,#ff9a9e,#a1c4fd)"></span>晚霞</button>
+      <button data-bg="sand"><span class="swatch" style="background:linear-gradient(180deg,#f5d79b,#7db3e0)"></span>沙滩</button>
+      <button data-bg="pure" data-color="#0b1220"><span class="swatch" style="background:#0b1220"></span>深黑</button>
+      <button data-bg="pure" data-color="#ffffff"><span class="swatch" style="background:#fff"></span>纯白</button>
+      <button data-bg="pure" data-color="#ff6b9d"><span class="swatch" style="background:#ff6b9d"></span>樱粉</button>
+    </div>
+  </section>
+
+  <!-- 抠图对比 -->
+  <section class="block">
+    <h2>抠图对比 <span class="en">Before / After</span></h2>
+    <div style="margin-top:18px; text-align:center">
+      <div class="compare" id="compare">
+        <img class="before" src="assets/original.png" alt="原图">
+        <img class="after" src="assets/cutout.png" alt="抠图结果">
+        <div class="divider"></div>
+        <input type="range" min="0" max="100" value="50" aria-label="对比滑块">
+        <span class="lbl before">原图</span>
+        <span class="lbl after">抠图</span>
+      </div>
+      <p style="margin-top:12px; font-size:13px; color:var(--text-dim)">拖动滑块查看：深蓝海洋背景被完整移除，角色保留为透明背景 PNG</p>
+    </div>
+  </section>
+
+  <!-- 角色档案 -->
+  <section class="block">
+    <h2>角色档案 <span class="en">Profile</span></h2>
+    <div class="grid">
+      <div class="cell"><div class="k">名字 Name</div><div class="v">DeepSeek Harness</div></div>
+      <div class="cell"><div class="k">称号 Title</div><div class="v">深海锚索</div></div>
+      <div class="cell"><div class="k">种族 Race</div><div class="v">深渊龙族（混血）</div></div>
+      <div class="cell"><div class="k">身高 Height</div><div class="v">172 cm</div></div>
+      <div class="cell"><div class="k">年龄 Age</div><div class="v">未知（外观 19+）</div></div>
+      <div class="cell"><div class="k">阵营 Faction</div><div class="v">中立 · 探索者</div></div>
+      <div class="cell"><div class="k">职责 Duty</div><div class="v">深海探索 / 信息收集 · 数据同步 / 引导</div></div>
+      <div class="cell"><div class="k">武器 Weapon</div><div class="v">深海锚链 / 数据锚索</div></div>
+      <div class="cell"><div class="k">象征 Symbol</div><div class="v">鳍与锚的结合</div></div>
+      <div class="cell"><div class="k">喜好 Likes</div><div class="v">安静的深海、未知的数据、清晰的逻辑、月光</div></div>
+      <div class="cell"><div class="k">厌恶 Dislikes</div><div class="v">数据污染、无意义的噪声、被束缚却无法连接</div></div>
+    </div>
+    <div class="intro">
+      <b style="color:var(--cyan)">角色简介：</b>DeepSeek Harness 是深海中诞生的调和者，能够与未知的数据与知识建立连接，并探索转化为可被理解的形态。
+      她游走于深渊与人类世界之间，以优雅而神秘的方式，引导迷失者找到属于自己的答案。
+    </div>
+  </section>
+
+  <!-- 配色 -->
+  <section class="block">
+    <h2>配色方案 <span class="en">Color Palette</span></h2>
+    <div style="display:flex; gap:12px; margin-top:18px; flex-wrap:wrap">
+      <div style="flex:1; min-width:110px; text-align:center"><div style="height:64px; border-radius:12px; background:#0d1117; border:1px solid var(--line)"></div><div style="font-size:12px; margin-top:6px; color:var(--text-dim)">黑色</div></div>
+      <div style="flex:1; min-width:110px; text-align:center"><div style="height:64px; border-radius:12px; background:#1e3a8a"></div><div style="font-size:12px; margin-top:6px; color:var(--text-dim)">蓝色</div></div>
+      <div style="flex:1; min-width:110px; text-align:center"><div style="height:64px; border-radius:12px; background:#7cb3ff"></div><div style="font-size:12px; margin-top:6px; color:var(--text-dim)">浅蓝色</div></div>
+      <div style="flex:1; min-width:110px; text-align:center"><div style="height:64px; border-radius:12px; background:#8a94a6"></div><div style="font-size:12px; margin-top:6px; color:var(--text-dim)">灰色</div></div>
+      <div style="flex:1; min-width:110px; text-align:center"><div style="height:64px; border-radius:12px; background:#facc15"></div><div style="font-size:12px; margin-top:6px; color:var(--text-dim)">黄色</div></div>
+    </div>
+  </section>
+
+  <!-- 能力 -->
+  <section class="block">
+    <h2>能力设定 <span class="en">Abilities</span></h2>
+    <div class="ability-grid">
+      <div class="ability"><div class="name">深海共鸣</div><div class="desc">与数据或生命建立连接，获取关键信息。</div></div>
+      <div class="ability"><div class="name">锚定链接</div><div class="desc">锁定目标，防止其逃脱或篡改数据。</div></div>
+      <div class="ability"><div class="name">数据解析</div><div class="desc">将复杂信息转化为可视化的转化数据。</div></div>
+      <div class="ability"><div class="name">深渊潜航</div><div class="desc">短时间内提升速度，进行深海的快速移动。</div></div>
+      <div class="ability"><div class="name">潮汐护盾</div><div class="desc">生成保护屏障，抵御外界干扰或攻击。</div></div>
+      <div class="ability"><div class="name">深海锚链</div><div class="desc">武器 · 深海锚链 / 数据锚索。</div></div>
+    </div>
+  </section>
+
+  <!-- 设计与补充 -->
+  <section class="block">
+    <h2>设计元素 · 补充设定 <span class="en">Design & Notes</span></h2>
+    <div class="two-col">
+      <div class="cell">
+        <div class="k">设计元素来源 Design Elements</div>
+        <ul class="note-list" style="margin-top:8px">
+          <li>鲸鱼 — 象征探索与未知</li>
+          <li>锚 — 象征连接与稳定</li>
+          <li>深海宝石 — 象征智慧</li>
+        </ul>
+      </div>
+      <div class="cell">
+        <div class="k">角色设定补充 Additional Notes</div>
+        <ul class="note-list" style="margin-top:8px">
+          <li>她的存在介于数据与生命之间，外表柔弱，内心坚定。</li>
+          <li>她并非绝对的善或恶，只遵循“连接与理解”的原则。</li>
+          <li>她的尾巴已能在水中自由变化大小，帮助她在深海中灵活移动。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="quote">
+    <p>“我不窥探秘密，我只是搭建桥梁，让彼此得以理解。”</p>
+    <span>— DeepSeek Harness · 融合设计 Fusion Design</span>
+  </div>
+
+  <!-- 设定文档原图 -->
+  <section class="block">
+    <h2>设定文档 <span class="en">Original Sheet</span></h2>
+    <div class="doc-card">
+      <img src="assets/profile-doc.png" alt="DeepSeek Harness 角色设定文档">
+      <p style="margin-top:10px; font-size:12.5px; color:var(--text-dim)">角色档案原图（标志 / 三视图 / 表情 / 细节 / 融合设计）</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  由 <code>remove_background</code> 工具生成（BiRefNet-general fp16 · RTX 3070 · ~0.8s） ·
+  页面素材：DeepSeek Harness 角色设定 · 深空之眼风格壁纸仅供学习演示
+</footer>
+
+<script>
+  // 透明背景演示
+  const stage = document.getElementById('stage');
+  document.getElementById('bgOptions').addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    document.querySelectorAll('#bgOptions button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const kind = btn.dataset.bg;
+    stage.className = 'stage ' + (kind === 'pure' ? 'checker' : kind);
+    stage.style.background = kind === 'pure' ? btn.dataset.color : '';
+    if (kind === 'checker') stage.style.background = '';
+  });
+
+  // 前后对比滑块
+  const cmp = document.getElementById('compare');
+  const range = cmp.querySelector('input');
+  const apply = (v) => { cmp.style.setProperty('--p', v + '%'); };
+  range.addEventListener('input', () => apply(range.value));
+  apply(50);
+</script>
+</body>
+</html>
