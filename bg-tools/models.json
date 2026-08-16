@@ -1,0 +1,6 @@
+{
+  "general": "birefnet-general",
+  "portrait": "birefnet-portrait",
+  "fast": "u2netp",
+  "_comment": "模型映射。birefnet-* 为 fp16 转换版（服务器自动加载 -fp16.onnx，0.7-0.8s/张）。可用: birefnet-general, birefnet-portrait, isnet-general-use, u2net_human_seg, u2netp"
+}
