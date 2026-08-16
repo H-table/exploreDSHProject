@@ -36,7 +36,9 @@ curl -F "file=@in.jpg" -F "model=birefnet-portrait" http://127.0.0.1:7000/api/re
 
 ### 能力
 - 工具 `github_api`：通用 GitHub REST 调用（GET/POST/PUT/PATCH/DELETE），带 token 认证
-- 工具 `github_push_files`：多文件单次提交（git data API：blob → tree → commit → ref 全流程）
+- 工具 `github_push_files`：多文件单次提交（git data API：blob → tree → commit → ref 全流程），支持 `localPath` 本地文件直传（二进制安全）
+- 工具 `github_graphql`：通用 GitHub GraphQL 调用（query + variables），覆盖 REST 缺失的操作
+- 工具 `github_create_discussion`：一键发讨论帖（自动解析仓库 ID + 讨论分类，返回帖子 URL）
 - 设置页「GitHub」：API 地址 / 用户名 / 默认仓库 / 默认分支 / 代理 / 默认提交信息
 - **Token 走 DSH 凭据系统**（`ctx.credentials`）加密存储，不落配置文件
 - 可选 HTTP 代理（CONNECT 隧道）应对受限网络

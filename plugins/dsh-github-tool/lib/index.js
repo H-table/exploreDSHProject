@@ -382,7 +382,127 @@ export async function apply(ctx, config = {}) {
     },
   });
 
-  disposers.push(ctx.tools.register(toolApi), ctx.tools.register(toolPushFiles));
+  const toolGraphql = defineTool({
+    name: 'github_graphql',
+    description: 'Call the GitHub GraphQL API with the configured token (直连 GitHub GraphQL). ' +
+      'query: a GraphQL query/mutation string; variables: optional JSON object. ' +
+      'Useful for operations the REST API lacks, e.g. creating Discussions. ' +
+      'Returns { data, errors } as GitHub responds.',
+    parameters: {
+      query: { type: 'string', required: true, description: 'GraphQL query or mutation string.' },
+      variables: { type: 'json', description: 'Optional JSON variables object.' },
+      timeoutMs: { type: 'number', description: 'Optional per-call timeout in ms.' },
+    },
+    output: {
+      schema: { type: 'json' },
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    },
+    async execute(args, exec) {
+      const cfg = settings.get();
+      const token = await resolveToken();
+      if (!token) {
+        return { ok: false, message: '未配置 GitHub Token，请在 设置 > GitHub 里填入' };
+      }
+      const url = new URL('graphql', String(cfg.apiBase || 'https://api.github.com').replace(/\/+$/, '') + '/');
+      try {
+        const res = await ghRequest({
+          method: 'POST',
+          url,
+          token,
+          body: { query: String(args.query), variables: args.variables ?? {} },
+          proxy: String(cfg.proxy || ''),
+          timeoutMs: Number(args.timeoutMs) || 60000,
+          signal: exec.signal,
+        });
+        if (res.status !== 200) {
+          return { ok: false, status: res.status, message: statusMessage(res), data: res.data };
+        }
+        const errors = Array.isArray(res.data?.errors) ? res.data.errors : [];
+        return { ok: errors.length === 0, data: res.data?.data ?? null, errors };
+      } catch (err) {
+        return { ok: false, message: 'GraphQL 请求失败: ' + String(err?.message ?? err) };
+      }
+    },
+  });
+
+  const toolCreateDiscussion = defineTool({
+    name: 'github_create_discussion',
+    description: 'Create a Discussion post in a GitHub repository (发讨论帖). ' +
+      'Resolves the repository and its discussion categories automatically; ' +
+      'when category_id is omitted the first available category is used. ' +
+      'repo: "owner/name" (defaults to Settings > GitHub username/defaultRepo). ' +
+      'Returns the discussion url.',
+    parameters: {
+      repo: { type: 'string', description: 'Repository "owner/name". Defaults to configured username + defaultRepo.' },
+      category_id: { type: 'string', description: 'Optional GraphQL discussion category id. Omit to use the first category.' },
+      title: { type: 'string', required: true, description: 'Discussion title.' },
+      body: { type: 'string', required: true, description: 'Discussion body (Markdown supported).' },
+      timeoutMs: { type: 'number', description: 'Optional per-call timeout in ms.' },
+    },
+    output: {
+      schema: { type: 'json' },
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    },
+    async execute(args, exec) {
+      const cfg = settings.get();
+      const token = await resolveToken();
+      if (!token) {
+        return { ok: false, message: '未配置 GitHub Token，请在 设置 > GitHub 里填入' };
+      }
+      const owner = cfg.username || (String(args.repo || '').split('/')[0] || '');
+      const repoName = String(args.repo || '').includes('/') ? String(args.repo).split('/')[1] : (cfg.defaultRepo || '');
+      if (!owner || !repoName) {
+        return { ok: false, message: '缺少仓库信息：请传 repo="owner/name" 或在 设置 > GitHub 配置 username 和 defaultRepo' };
+      }
+      const proxy = String(cfg.proxy || '');
+      const timeoutMs = Number(args.timeoutMs) || 60000;
+      const signal = exec.signal;
+      const url = new URL('graphql', String(cfg.apiBase || 'https://api.github.com').replace(/\/+$/, '') + '/');
+      const gql = async (query, variables) => {
+        const res = await ghRequest({ method: 'POST', url, token, body: { query, variables }, proxy, timeoutMs, signal });
+        if (res.status !== 200) throw new Error(statusMessage(res));
+        if (Array.isArray(res.data?.errors) && res.data.errors.length > 0) {
+          throw new Error(res.data.errors.map((e) => e.message).join('; '));
+        }
+        return res.data?.data;
+      };
+      try {
+        // 1. resolve repository id + categories
+        const info = await gql(
+          'query($owner:String!,$name:String!){ repository(owner:$owner,name:$name){ id discussionCategories(first:20){ nodes{ id name } } } }',
+          { owner, name: repoName },
+        );
+        const repoId = info?.repository?.id;
+        if (!repoId) throw new Error(`仓库 ${owner}/${repoName} 不存在或无法访问`);
+        const categories = info.repository.discussionCategories?.nodes ?? [];
+        if (categories.length === 0) throw new Error('该仓库没有可用的 Discussion 分类（请先在仓库设置中创建分类）');
+        let categoryId = String(args.category_id || '');
+        const chosen = categoryId
+          ? categories.find((c) => c.id === categoryId)
+          : categories[0];
+        if (!chosen) {
+          throw new Error(`分类 ${categoryId} 不存在；可用分类: ${categories.map((c) => `${c.name} (${c.id})`).join(', ')}`);
+        }
+        // 2. create discussion
+        const created = await gql(
+          'mutation($rid:ID!,$cid:ID!,$title:String!,$body:String!){ createDiscussion(input:{ repositoryId:$rid, categoryId:$cid, title:$title, body:$body }){ discussion{ url } } }',
+          { rid: repoId, cid: chosen.id, title: String(args.title), body: String(args.body) },
+        );
+        const discussion = created?.createDiscussion?.discussion;
+        if (!discussion?.url) throw new Error('创建 Discussion 失败：未返回 URL');
+        return { ok: true, repo: `${owner}/${repoName}`, category: chosen.name, url: discussion.url };
+      } catch (err) {
+        return { ok: false, message: '创建 Discussion 失败: ' + String(err?.message ?? err) };
+      }
+    },
+  });
+
+  disposers.push(
+    ctx.tools.register(toolApi),
+    ctx.tools.register(toolPushFiles),
+    ctx.tools.register(toolGraphql),
+    ctx.tools.register(toolCreateDiscussion),
+  );
   return () => {
     for (const dispose of disposers) dispose();
   };
